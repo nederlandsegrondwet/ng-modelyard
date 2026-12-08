@@ -267,6 +267,7 @@ class ProviderSettings(_Section):
 
 class LocalSettings(_Section):
     enabled: bool = True
+    auto_pull: bool = False
     models_dir: Path | None = None
     max_loaded_models: int = Field(default=1, ge=1, le=16)
     n_gpu_layers: int | None = Field(default=None, ge=-1, le=1000)
