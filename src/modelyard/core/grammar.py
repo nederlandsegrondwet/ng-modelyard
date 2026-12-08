@@ -1,5 +1,3 @@
-"""Compile JSON Schema (including Pydantic-generated schemas) into llama.cpp GBNF grammars."""
-
 from __future__ import annotations
 
 import json
@@ -65,8 +63,6 @@ def _unsupported(message: str) -> UnsupportedFeatureError:
 
 
 class GrammarBuilder:
-    """Accumulate GBNF rules for one or more JSON schemas and render a grammar."""
-
     def __init__(self, *, max_rules: int = 2000, max_depth: int = 24):
         self._rules: dict[str, str] = {}
         self._max_rules = max_rules
@@ -76,7 +72,6 @@ class GrammarBuilder:
         self._counter = 0
 
     def primitive(self, name: str) -> str:
-        """Ensure a built-in JSON rule (and its dependencies) exists and return its name."""
         if name not in self._rules:
             self._rules[name] = _PRIMITIVES[name]
             for dependency in _DEPENDENCIES.get(name, ()):
@@ -84,7 +79,6 @@ class GrammarBuilder:
         return name
 
     def add_rule(self, hint: str, body: str) -> str:
-        """Add a rule with a unique name derived from ``hint``."""
         if len(self._rules) >= self._max_rules:
             raise _unsupported("schema is too large")
         self._counter += 1
@@ -93,7 +87,6 @@ class GrammarBuilder:
         return name
 
     def add_schema(self, schema: Mapping[str, Any], hint: str = "schema") -> str:
-        """Compile ``schema`` and return the name of its rule."""
         if not isinstance(schema, Mapping):
             raise _unsupported("schema must be an object")
         definitions = {**schema.get("definitions", {}), **schema.get("$defs", {})}
@@ -105,7 +98,6 @@ class GrammarBuilder:
             self._definitions = previous
 
     def render(self, root: str) -> str:
-        """Render the grammar with ``root`` as its start expression."""
         lines = [f"root ::= {root}"]
         lines += [f"{name} ::= {body}" for name, body in self._rules.items()]
         return "\n".join(lines) + "\n"
@@ -117,15 +109,18 @@ class GrammarBuilder:
             return self.primitive("value")
         if not isinstance(schema, Mapping):
             raise _unsupported("subschemas must be objects")
+        return self._compile_keywords(schema, hint, depth)
+
+    def _compile_keywords(self, schema: Mapping[str, Any], hint: str, depth: int) -> str:
         if "$ref" in schema:
             return self._reference(str(schema["$ref"]), depth)
         if "const" in schema:
             return _json_literal(schema["const"])
         if "enum" in schema:
             return self._enum(schema["enum"])
-        for keyword in ("anyOf", "oneOf"):
-            if keyword in schema:
-                return self._alternatives(schema[keyword], hint, depth)
+        combinator = next((key for key in ("anyOf", "oneOf") if key in schema), None)
+        if combinator is not None:
+            return self._alternatives(schema[combinator], hint, depth)
         if "allOf" in schema:
             return self._all_of(schema["allOf"], hint, depth)
         return self._typed(schema, hint, depth)
@@ -197,7 +192,9 @@ class GrammarBuilder:
         item = self.add_rule(f"{hint}-item", self._compile(items, f"{hint}-item", depth + 1))
         minimum = int(schema.get("minItems", 0))
         raw_maximum = schema.get("maxItems")
-        maximum = None if raw_maximum is None or int(raw_maximum) > _MAX_REPEAT else int(raw_maximum)
+        maximum = (
+            None if raw_maximum is None or int(raw_maximum) > _MAX_REPEAT else int(raw_maximum)
+        )
         if minimum > _MAX_REPEAT or (maximum is not None and maximum < minimum):
             raise _unsupported("invalid or too large minItems/maxItems")
         tail = f'( ws "," ws {item} )'
@@ -221,7 +218,9 @@ class GrammarBuilder:
         required = set(schema.get("required", []))
         pairs: dict[str, str] = {}
         for key, subschema in properties.items():
-            value = self.add_rule(f"{hint}-{key}", self._compile(subschema, f"{hint}-{key}", depth + 1))
+            value = self.add_rule(
+                f"{hint}-{key}", self._compile(subschema, f"{hint}-{key}", depth + 1)
+            )
             pairs[key] = f'{_json_literal(str(key))} ws ":" ws {value}'
         mandatory = [pairs[key] for key in properties if key in required]
         optional = [pairs[key] for key in properties if key not in required]
@@ -243,18 +242,12 @@ class GrammarBuilder:
 
 
 def schema_to_grammar(schema: Mapping[str, Any]) -> str:
-    """Return a GBNF grammar whose language is JSON documents valid for ``schema``.
-
-    Raises:
-        UnsupportedFeatureError: If the schema uses unsupported constructs or is too large.
-    """
     builder = GrammarBuilder()
     root = builder.add_schema(schema)
     return builder.render(root)
 
 
 def response_schema(response_format: ResponseFormat | None) -> Mapping[str, Any] | None:
-    """Return the JSON schema the answer must satisfy, or None for free text."""
     if isinstance(response_format, JsonSchemaFormat):
         return response_format.json_schema.schema_ or {"type": "object"}
     if isinstance(response_format, JsonObjectFormat):
@@ -263,7 +256,6 @@ def response_schema(response_format: ResponseFormat | None) -> Mapping[str, Any]
 
 
 def output_instruction(response_format: ResponseFormat | None) -> str | None:
-    """Return a system instruction describing the required output format, if any."""
     if isinstance(response_format, JsonSchemaFormat):
         schema = json.dumps(response_format.json_schema.schema_ or {"type": "object"})
         return f"Respond only with a JSON value that matches this JSON schema:\n{schema}"

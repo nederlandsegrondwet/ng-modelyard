@@ -1,5 +1,3 @@
-"""OpenAI-compatible error bodies and conversions from exceptions."""
-
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -23,8 +21,6 @@ _MAX_REPORTED_ERRORS: Final = 5
 
 
 class ErrorDetail(ResponseModel):
-    """The ``error`` object of an OpenAI error response."""
-
     message: str
     type: str
     param: str | None = None
@@ -32,13 +28,10 @@ class ErrorDetail(ResponseModel):
 
 
 class ErrorResponse(ResponseModel):
-    """Top-level OpenAI error response body."""
-
     error: ErrorDetail
 
 
 def error_from_exception(error: ModelyardError) -> ErrorResponse:
-    """Build an error body from a Modelyard exception."""
     return ErrorResponse(
         error=ErrorDetail(
             message=error.message, type=error.error_type, param=error.param, code=error.code
@@ -47,7 +40,6 @@ def error_from_exception(error: ModelyardError) -> ErrorResponse:
 
 
 def format_location(location: Sequence[int | str]) -> str:
-    """Render a validation error location like ``messages[0].content``."""
     rendered = ""
     for part in location:
         if isinstance(part, int):
@@ -68,7 +60,6 @@ def _describe(detail: Any) -> tuple[str, str]:
 
 
 def error_from_validation(error: pydantic.ValidationError) -> ErrorResponse:
-    """Build a 400 error body from a Pydantic validation error without echoing input values."""
     details = [_describe(item) for item in error.errors(include_input=False, include_url=False)]
     first_location = details[0][0] if details else None
     rendered = "; ".join(

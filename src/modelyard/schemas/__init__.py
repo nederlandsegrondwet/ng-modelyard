@@ -1,5 +1,3 @@
-"""Pydantic schemas mirroring the OpenAI API request and response shapes."""
-
 from modelyard.schemas.chat import (
     ChatCompletion,
     ChatCompletionChunk,

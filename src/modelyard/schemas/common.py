@@ -1,5 +1,3 @@
-"""Shared schema building blocks: base models, request limits, usage and identifiers."""
-
 from __future__ import annotations
 
 import secrets
@@ -33,21 +31,15 @@ MAX_JSON_DEPTH: Final = 32
 
 
 class StrictModel(BaseModel):
-    """Base for request models: unknown fields are rejected."""
-
     model_config = ConfigDict(extra="forbid", str_max_length=2_000_000, populate_by_name=True)
 
 
 class ResponseModel(BaseModel):
-    """Base for response models: extra upstream fields are preserved and passed through."""
-
     model_config = ConfigDict(extra="allow", populate_by_name=True)
 
 
 @dataclass(frozen=True, slots=True)
 class RequestLimits:
-    """Configurable per-request ceilings applied during validation."""
-
     max_messages: int = 256
     max_message_chars: int = 200_000
     max_tokens: int = 8192
@@ -67,7 +59,6 @@ DEFAULT_LIMITS: Final = RequestLimits()
 
 
 def limits_from(info: ValidationInfo) -> RequestLimits:
-    """Return the limits passed via validation context, or the defaults."""
     context = info.context
     if isinstance(context, dict):
         limits = context.get("limits")
@@ -87,7 +78,6 @@ def _depth(value: Any, depth: int) -> int:
 
 
 def check_json_depth(value: dict[str, Any]) -> dict[str, Any]:
-    """Reject JSON objects nested deeper than :data:`MAX_JSON_DEPTH`."""
     if _depth(value, 0) > MAX_JSON_DEPTH:
         raise ValueError(f"JSON nesting must not exceed {MAX_JSON_DEPTH} levels")
     return value
@@ -100,31 +90,24 @@ StopSequences = str | list[Annotated[str, Field(min_length=1)]] | None
 
 
 class StreamOptions(StrictModel):
-    """Options for streaming responses."""
-
     include_usage: bool = False
 
 
 class Usage(ResponseModel):
-    """Token usage for a request."""
-
     prompt_tokens: int = 0
     completion_tokens: int = 0
     total_tokens: int = 0
 
 
 def new_id(prefix: str) -> str:
-    """Return a random, URL-safe identifier with ``prefix``."""
     return f"{prefix}-{secrets.token_urlsafe(18)}"
 
 
 def unix_time() -> int:
-    """Return the current Unix timestamp in seconds."""
     return int(time.time())
 
 
 def validate_stop(stop: StopSequences, limits: RequestLimits) -> StopSequences:
-    """Apply stop-sequence count and length limits."""
     sequences = [stop] if isinstance(stop, str) else (stop or [])
     if len(sequences) > limits.max_stop_sequences:
         raise ValueError(f"at most {limits.max_stop_sequences} stop sequences are allowed")
@@ -136,7 +119,6 @@ def validate_stop(stop: StopSequences, limits: RequestLimits) -> StopSequences:
 def validate_logit_bias(
     bias: dict[str, int] | None, limits: RequestLimits
 ) -> dict[str, int] | None:
-    """Apply logit-bias size and range limits."""
     if bias is None:
         return None
     if len(bias) > limits.max_logit_bias_entries:

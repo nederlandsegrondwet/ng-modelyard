@@ -1,11 +1,3 @@
-"""Chat prompt formatting: GGUF-embedded Jinja templates first, built-in templates as fallback.
-
-Templates are rendered in a sandbox with every message body replaced by a random marker, so the
-output can be split into trusted scaffolding and untrusted content. Untrusted content is later
-tokenized without special-token parsing, which prevents role spoofing via strings such as
-``<|im_start|>system``.
-"""
-
 from __future__ import annotations
 
 import re
@@ -40,23 +32,12 @@ _KNOWN_STOPS: Final = ("<|im_end|>", "<|eot_id|>", "<|eom_id|>", "<end_of_turn>"
 
 @dataclass(frozen=True, slots=True)
 class TemplateMessage:
-    """A message reduced to role and text, ready for a chat template."""
-
     role: str
     content: str
 
 
 @dataclass(frozen=True, slots=True)
 class ChatTemplate:
-    """A Jinja chat template with its stop sequences.
-
-    Args:
-        name: Identifier (``gguf`` for templates embedded in the model file).
-        source: Jinja source using ``messages`` and ``add_generation_prompt``.
-        stop: Extra stop sequences that end an assistant turn.
-        fold_system: Merge system messages into the first user turn before rendering.
-    """
-
     name: str
     source: str
     stop: tuple[str, ...]
@@ -156,11 +137,6 @@ def _guess_builtin(metadata: ModelMetadata) -> ChatTemplate:
 
 
 def select_template(metadata: ModelMetadata, override: str | None = None) -> ChatTemplate:
-    """Pick the template for a model: explicit override, then GGUF metadata, then a guess.
-
-    Raises:
-        UnsupportedFeatureError: If ``override`` names an unknown built-in template.
-    """
     if override is not None:
         if override not in BUILTIN_TEMPLATES:
             raise UnsupportedFeatureError(
@@ -202,7 +178,10 @@ def _render_segments(
     markers = [f"{nonce}:{index}" for index in range(len(prepared))]
     try:
         rendered = _compile(template.source).render(
-            messages=[{"role": m.role, "content": marker} for m, marker in zip(prepared, markers, strict=True)],
+            messages=[
+                {"role": m.role, "content": marker}
+                for m, marker in zip(prepared, markers, strict=True)
+            ],
             add_generation_prompt=True,
             bos_token="",
             eos_token=eos_token,
@@ -240,11 +219,6 @@ def render_chat(
     metadata: ModelMetadata,
     eos_token: str = "",
 ) -> tuple[list[PromptSegment], ChatTemplate]:
-    """Render ``messages`` into prompt segments, falling back to safer templates on failure.
-
-    Returns:
-        The segments and the template that was actually used (its stop sequences apply).
-    """
     candidates = [template]
     if template.name == "gguf":
         candidates += [replace(template, fold_system=True), _guess_builtin(metadata)]

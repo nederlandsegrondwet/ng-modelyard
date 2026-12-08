@@ -1,5 +1,3 @@
-"""Secret sources: ``${VAR}`` references resolved from the environment or a 0600 secrets file."""
-
 from __future__ import annotations
 
 import re
@@ -25,7 +23,6 @@ _NAME_PATTERN: Final = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
 
 
 def is_secret_reference(value: str) -> bool:
-    """Return True when ``value`` is exactly a ``${NAME}`` reference."""
     return _REFERENCE_PATTERN.fullmatch(value) is not None
 
 
@@ -44,11 +41,6 @@ def _parse_line(line: str, number: int) -> tuple[str, str] | None:
 
 
 def load_secrets_file(path: Path) -> dict[str, SecretStr]:
-    """Load ``NAME=value`` pairs from a private secrets file.
-
-    Raises:
-        ConfigError: If the file is missing, too large, too permissive or malformed.
-    """
     try:
         check_private_file(path)
         if path.stat().st_size > MAX_SECRETS_FILE_BYTES:
@@ -69,14 +61,11 @@ def load_secrets_file(path: Path) -> dict[str, SecretStr]:
 
 
 class SecretResolver:
-    """Resolve secret names from the environment first, then from the secrets file."""
-
     def __init__(self, environ: Mapping[str, str], file_secrets: Mapping[str, SecretStr]):
         self._environ = environ
         self._file_secrets = file_secrets
 
     def lookup(self, name: str) -> SecretStr | None:
-        """Return the secret called ``name`` or None if it is not defined anywhere."""
         value = self._environ.get(name)
         if value:
             return SecretStr(value)

@@ -1,5 +1,3 @@
-"""Server API keys: generation, salted-hash storage and constant-time verification."""
-
 from __future__ import annotations
 
 import hashlib
@@ -50,8 +48,6 @@ Algorithm = Literal["scrypt", "argon2id"]
 
 
 class ApiKeyRecord(BaseModel):
-    """Stored metadata and salted hash for one API key. Never contains the plaintext key."""
-
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     key_id: str
@@ -65,14 +61,11 @@ class ApiKeyRecord(BaseModel):
 
     @property
     def active(self) -> bool:
-        """Whether the key has not been revoked."""
         return self.revoked_at is None
 
 
 @dataclass(frozen=True, slots=True)
 class GeneratedKey:
-    """A newly created key. ``plaintext`` is shown to the user once and never stored."""
-
     record: ApiKeyRecord
     plaintext: SecretStr
 
@@ -90,7 +83,6 @@ def _default_algorithm() -> Algorithm:
 
 
 def hash_secret(secret: str, salt: bytes, algorithm: Algorithm, params: dict[str, int]) -> bytes:
-    """Derive a fixed-length digest of ``secret`` with a memory-hard KDF."""
     if algorithm == "argon2id":
         from argon2.low_level import Type, hash_secret_raw  # noqa: PLC0415
 
@@ -116,7 +108,6 @@ def hash_secret(secret: str, salt: bytes, algorithm: Algorithm, params: dict[str
 
 
 def parse_key(presented: str) -> tuple[str, str] | None:
-    """Split a presented key into ``(key_id, secret)`` or return None if malformed."""
     match = _KEY_PATTERN.fullmatch(presented)
     return (match.group(1), match.group(2)) if match else None
 
@@ -144,33 +135,25 @@ def _new_record(name: str) -> tuple[ApiKeyRecord, SecretStr]:
 
 
 class ApiKeyStore(ABC):
-    """Persistence interface for API key records."""
-
     def create(self, name: str) -> GeneratedKey:
-        """Generate, persist and return a new key; the plaintext is not stored."""
         record, plaintext = _new_record(name)
         self.save(record)
         return GeneratedKey(record=record, plaintext=plaintext)
 
     @abstractmethod
-    def save(self, record: ApiKeyRecord) -> None:
-        """Insert a new record."""
+    def save(self, record: ApiKeyRecord) -> None: ...
 
     @abstractmethod
-    def get(self, key_id: str) -> ApiKeyRecord | None:
-        """Return the record for ``key_id`` or None."""
+    def get(self, key_id: str) -> ApiKeyRecord | None: ...
 
     @abstractmethod
-    def list_keys(self) -> list[ApiKeyRecord]:
-        """Return all records, newest first."""
+    def list_keys(self) -> list[ApiKeyRecord]: ...
 
     @abstractmethod
-    def revoke(self, key_id: str) -> bool:
-        """Revoke a key. Returns False if it does not exist or was already revoked."""
+    def revoke(self, key_id: str) -> bool: ...
 
     @abstractmethod
-    def has_active_keys(self) -> bool:
-        """Return True if at least one non-revoked key exists."""
+    def has_active_keys(self) -> bool: ...
 
 
 _SCHEMA: Final = """
@@ -200,8 +183,6 @@ _SELECT_ALL: Final = (
 
 
 class SQLiteApiKeyStore(ApiKeyStore):
-    """API key store in a SQLite file with owner-only permissions."""
-
     def __init__(self, path: Path):
         self._path = path
         secure_mkdir(path.parent)
@@ -232,7 +213,6 @@ class SQLiteApiKeyStore(ApiKeyStore):
         )
 
     def save(self, record: ApiKeyRecord) -> None:
-        """Insert a new record."""
         with self._connect() as connection:
             connection.execute(
                 _INSERT,
@@ -249,7 +229,6 @@ class SQLiteApiKeyStore(ApiKeyStore):
             )
 
     def get(self, key_id: str) -> ApiKeyRecord | None:
-        """Return the record for ``key_id`` or None."""
         with self._connect() as connection:
             row = connection.execute(
                 _SELECT_ONE,
@@ -258,13 +237,11 @@ class SQLiteApiKeyStore(ApiKeyStore):
         return self._to_record(row) if row else None
 
     def list_keys(self) -> list[ApiKeyRecord]:
-        """Return all records, newest first."""
         with self._connect() as connection:
             rows = connection.execute(_SELECT_ALL).fetchall()
         return [self._to_record(row) for row in rows]
 
     def revoke(self, key_id: str) -> bool:
-        """Revoke a key. Returns False if it does not exist or was already revoked."""
         with self._connect() as connection:
             cursor = connection.execute(
                 "UPDATE api_keys SET revoked_at = ? WHERE key_id = ? AND revoked_at IS NULL",
@@ -273,7 +250,6 @@ class SQLiteApiKeyStore(ApiKeyStore):
         return cursor.rowcount == 1
 
     def has_active_keys(self) -> bool:
-        """Return True if at least one non-revoked key exists."""
         with self._connect() as connection:
             row = connection.execute(
                 "SELECT 1 FROM api_keys WHERE revoked_at IS NULL LIMIT 1"
@@ -282,12 +258,6 @@ class SQLiteApiKeyStore(ApiKeyStore):
 
 
 class ApiKeyVerifier:
-    """Verify presented keys in constant time with a short-lived, bounded positive cache.
-
-    Cache entries are keyed by an HMAC of the presented key with a per-process pepper, so the
-    plaintext key is never held in memory beyond the request.
-    """
-
     def __init__(
         self,
         store: ApiKeyStore,
@@ -329,7 +299,6 @@ class ApiKeyVerifier:
                 self._cache.popitem(last=False)
 
     def invalidate(self) -> None:
-        """Drop all cached verifications, e.g. after a revocation."""
         with self._lock:
             self._cache.clear()
 
@@ -338,11 +307,6 @@ class ApiKeyVerifier:
         hash_secret(secret, self._dummy_salt, self._dummy_algorithm, params)
 
     def verify(self, presented: str) -> str:
-        """Return the key id for a valid, active key.
-
-        Raises:
-            AuthenticationError: If the key is malformed, unknown, revoked or wrong.
-        """
         parsed = parse_key(presented)
         if parsed is None:
             raise AuthenticationError("Invalid API key.")

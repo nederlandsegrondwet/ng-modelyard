@@ -1,5 +1,3 @@
-"""OpenAI-compatible model listing schemas."""
-
 from __future__ import annotations
 
 from typing import Literal
@@ -10,8 +8,6 @@ __all__ = ["Model", "ModelList"]
 
 
 class Model(ResponseModel):
-    """A model available through Modelyard."""
-
     id: str
     object: Literal["model"] = "model"
     created: int
@@ -19,7 +15,5 @@ class Model(ResponseModel):
 
 
 class ModelList(ResponseModel):
-    """Response body for ``GET /v1/models``."""
-
     object: Literal["list"] = "list"
     data: list[Model]

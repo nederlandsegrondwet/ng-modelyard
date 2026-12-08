@@ -1,5 +1,3 @@
-"""OpenAI-compatible legacy text completion schemas."""
-
 from __future__ import annotations
 
 from typing import Annotated, Any, Literal, Self
@@ -26,8 +24,6 @@ __all__ = [
 
 
 class CompletionRequest(StrictModel):
-    """Request body for ``POST /v1/completions``."""
-
     model: ModelId
     prompt: str | list[Annotated[str, Field(min_length=0)]]
     max_tokens: int = Field(default=16, ge=1)
@@ -48,7 +44,6 @@ class CompletionRequest(StrictModel):
 
     @property
     def prompts(self) -> list[str]:
-        """The prompt as a list."""
         return [self.prompt] if isinstance(self.prompt, str) else list(self.prompt)
 
     @model_validator(mode="after")
@@ -73,8 +68,6 @@ class CompletionRequest(StrictModel):
 
 
 class CompletionChoice(ResponseModel):
-    """One text completion choice."""
-
     text: str
     index: int
     logprobs: Any = None
@@ -82,8 +75,6 @@ class CompletionChoice(ResponseModel):
 
 
 class Completion(ResponseModel):
-    """Response body (and stream chunk) for a text completion."""
-
     id: str
     object: Literal["text_completion"] = "text_completion"
     created: int

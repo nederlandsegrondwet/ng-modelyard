@@ -1,5 +1,3 @@
-"""OpenAI-compatible chat completion request and response schemas."""
-
 from __future__ import annotations
 
 import json
@@ -62,22 +60,16 @@ JsonObject = Annotated[dict[str, Any], AfterValidator(check_json_depth)]
 
 
 class TextContentPart(StrictModel):
-    """A text content part."""
-
     type: Literal["text"]
     text: str
 
 
 class ImageURL(StrictModel):
-    """An image reference by URL or data URI."""
-
     url: str
     detail: Literal["auto", "low", "high"] = "auto"
 
 
 class ImageContentPart(StrictModel):
-    """An image content part."""
-
     type: Literal["image_url"]
     image_url: ImageURL
 
@@ -86,47 +78,35 @@ UserContentPart = Annotated[TextContentPart | ImageContentPart, Field(discrimina
 
 
 class SystemMessage(StrictModel):
-    """A system instruction."""
-
     role: Literal["system"]
     content: str | list[TextContentPart]
     name: str | None = Field(default=None, max_length=64)
 
 
 class DeveloperMessage(StrictModel):
-    """A developer instruction (treated like a system message by local models)."""
-
     role: Literal["developer"]
     content: str | list[TextContentPart]
     name: str | None = Field(default=None, max_length=64)
 
 
 class UserMessage(StrictModel):
-    """A user message."""
-
     role: Literal["user"]
     content: str | list[UserContentPart]
     name: str | None = Field(default=None, max_length=64)
 
 
 class FunctionCall(StrictModel):
-    """A function invocation proposed by the model in conversation history."""
-
     name: str = Field(pattern=_IDENTIFIER)
     arguments: str
 
 
 class AssistantToolCall(StrictModel):
-    """A tool call that appears in an assistant message sent back by the client."""
-
     id: str = Field(min_length=1, max_length=128)
     type: Literal["function"] = "function"
     function: FunctionCall
 
 
 class AssistantMessage(StrictModel):
-    """A previous assistant turn."""
-
     role: Literal["assistant"]
     content: str | list[TextContentPart] | None = None
     name: str | None = Field(default=None, max_length=64)
@@ -135,8 +115,6 @@ class AssistantMessage(StrictModel):
 
 
 class ToolMessage(StrictModel):
-    """The result of a tool call, produced by the client."""
-
     role: Literal["tool"]
     content: str | list[TextContentPart]
     tool_call_id: str = Field(min_length=1, max_length=128)
@@ -149,7 +127,6 @@ ChatMessage = Annotated[
 
 
 def message_text(message: ChatMessage) -> str:
-    """Return the concatenated text of a message, ignoring non-text parts."""
     content = message.content
     if content is None:
         return ""
@@ -159,8 +136,6 @@ def message_text(message: ChatMessage) -> str:
 
 
 class FunctionDefinition(StrictModel):
-    """A function the model may call."""
-
     name: str = Field(pattern=_IDENTIFIER)
     description: str | None = Field(default=None, max_length=8192)
     parameters: JsonObject | None = None
@@ -168,21 +143,15 @@ class FunctionDefinition(StrictModel):
 
 
 class ToolDefinition(StrictModel):
-    """A tool definition in OpenAI format."""
-
     type: Literal["function"]
     function: FunctionDefinition
 
 
 class NamedToolChoiceFunction(StrictModel):
-    """The function forced by a named tool choice."""
-
     name: str = Field(pattern=_IDENTIFIER)
 
 
 class NamedToolChoice(StrictModel):
-    """Force the model to call a specific function."""
-
     type: Literal["function"]
     function: NamedToolChoiceFunction
 
@@ -191,20 +160,14 @@ ToolChoice = Literal["none", "auto", "required"] | NamedToolChoice
 
 
 class TextFormat(StrictModel):
-    """Plain text output."""
-
     type: Literal["text"]
 
 
 class JsonObjectFormat(StrictModel):
-    """Any valid JSON object."""
-
     type: Literal["json_object"]
 
 
 class JsonSchemaSpec(StrictModel):
-    """A named JSON schema for structured output."""
-
     name: str = Field(pattern=_IDENTIFIER)
     description: str | None = Field(default=None, max_length=8192)
     schema_: JsonObject | None = Field(default=None, alias="schema")
@@ -212,8 +175,6 @@ class JsonSchemaSpec(StrictModel):
 
 
 class JsonSchemaFormat(StrictModel):
-    """JSON output constrained by a schema."""
-
     type: Literal["json_schema"]
     json_schema: JsonSchemaSpec
 
@@ -224,8 +185,6 @@ ResponseFormat = Annotated[
 
 
 class ChatCompletionRequest(StrictModel):
-    """Request body for ``POST /v1/chat/completions``."""
-
     model: ModelId
     messages: list[ChatMessage] = Field(min_length=1)
     temperature: float | None = Field(default=None, ge=0.0, le=2.0)
@@ -251,7 +210,6 @@ class ChatCompletionRequest(StrictModel):
 
     @property
     def requested_max_tokens(self) -> int | None:
-        """The completion token budget, preferring ``max_completion_tokens``."""
         return self.max_completion_tokens or self.max_tokens
 
     @model_validator(mode="after")
@@ -304,23 +262,17 @@ class ChatCompletionRequest(StrictModel):
 
 
 class ToolCallFunction(ResponseModel):
-    """The function name and JSON arguments of a returned tool call."""
-
     name: str
     arguments: str
 
 
 class ToolCall(ResponseModel):
-    """A tool call returned to the client. Modelyard never executes it."""
-
     id: str
     type: Literal["function"] = "function"
     function: ToolCallFunction
 
 
 class ChatCompletionMessage(ResponseModel):
-    """The assistant message in a completion. ``parsed`` holds structured output locally only."""
-
     role: Literal["assistant"] = "assistant"
     content: str | None = None
     refusal: str | None = None
@@ -329,8 +281,6 @@ class ChatCompletionMessage(ResponseModel):
 
 
 class Choice(ResponseModel):
-    """One completion choice."""
-
     index: int
     message: ChatCompletionMessage
     finish_reason: FinishReason | None = None
@@ -338,8 +288,6 @@ class Choice(ResponseModel):
 
 
 class ChatCompletion(ResponseModel):
-    """Response body for a non-streaming chat completion."""
-
     id: str
     object: Literal["chat.completion"] = "chat.completion"
     created: int
@@ -350,15 +298,11 @@ class ChatCompletion(ResponseModel):
 
 
 class ToolCallFunctionDelta(ResponseModel):
-    """Incremental function data in a streamed tool call."""
-
     name: str | None = None
     arguments: str | None = None
 
 
 class ToolCallDelta(ResponseModel):
-    """Incremental tool call in a stream."""
-
     index: int
     id: str | None = None
     type: Literal["function"] | None = None
@@ -366,8 +310,6 @@ class ToolCallDelta(ResponseModel):
 
 
 class ChoiceDelta(ResponseModel):
-    """Incremental message content in a stream."""
-
     role: Literal["assistant"] | None = None
     content: str | None = None
     refusal: str | None = None
@@ -375,8 +317,6 @@ class ChoiceDelta(ResponseModel):
 
 
 class ChunkChoice(ResponseModel):
-    """One choice in a streamed chunk."""
-
     index: int
     delta: ChoiceDelta
     finish_reason: FinishReason | None = None
@@ -384,8 +324,6 @@ class ChunkChoice(ResponseModel):
 
 
 class ChatCompletionChunk(ResponseModel):
-    """One server-sent event of a streaming chat completion."""
-
     id: str
     object: Literal["chat.completion.chunk"] = "chat.completion.chunk"
     created: int

@@ -1,5 +1,3 @@
-"""Bounded reader for GGUF file metadata (header key/value pairs only, never tensor data)."""
-
 from __future__ import annotations
 
 import struct
@@ -20,7 +18,16 @@ _SUPPORTED_VERSIONS: Final = frozenset({2, 3})
 _STRING_TYPE: Final = 8
 _ARRAY_TYPE: Final = 9
 _SCALARS: Final[Mapping[int, str]] = {
-    0: "<B", 1: "<b", 2: "<H", 3: "<h", 4: "<I", 5: "<i", 6: "<f", 7: "<?", 10: "<Q", 11: "<q",
+    0: "<B",
+    1: "<b",
+    2: "<H",
+    3: "<h",
+    4: "<I",
+    5: "<i",
+    6: "<f",
+    7: "<?",
+    10: "<Q",
+    11: "<q",
     12: "<d",
 }
 
@@ -29,8 +36,6 @@ Scalar = int | float | bool | str
 
 @dataclass(frozen=True, slots=True)
 class ModelMetadata:
-    """Model facts read from GGUF metadata."""
-
     architecture: str | None = None
     name: str | None = None
     context_length: int | None = None
@@ -40,7 +45,6 @@ class ModelMetadata:
 
 
 def metadata_from_mapping(values: Mapping[str, str]) -> ModelMetadata:
-    """Build :class:`ModelMetadata` from a flat string mapping (e.g. llama.cpp's ``metadata``)."""
     architecture = values.get("general.architecture")
 
     def integer(key: str) -> int | None:
@@ -118,11 +122,6 @@ def _read_pairs(reader: _Reader, keep: Callable[[str], bool]) -> dict[str, str]:
 
 
 def read_gguf_metadata(path: Path) -> ModelMetadata:
-    """Read and validate the GGUF header of ``path``.
-
-    Raises:
-        PathSecurityError: If the file is not a well-formed GGUF file.
-    """
     with path.open("rb") as handle:
         reader = _Reader(handle)
         if reader.exact(len(GGUF_MAGIC)) != GGUF_MAGIC:

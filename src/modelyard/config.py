@@ -1,5 +1,3 @@
-"""Layered configuration: defaults < modelyard.yaml < MODELYARD_* env vars < overrides."""
-
 from __future__ import annotations
 
 import os
@@ -95,7 +93,6 @@ PositiveSeconds = Annotated[float, Field(gt=0, le=86_400)]
 
 
 def default_data_dir() -> Path:
-    """Return the platform data directory used when ``data_dir`` is not configured."""
     if sys.platform == "win32":
         return Path(os.environ.get("LOCALAPPDATA", Path.home())) / "modelyard"
     return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "modelyard"
@@ -106,8 +103,6 @@ class _Section(BaseModel):
 
 
 class CorsSettings(_Section):
-    """Cross-origin settings. Disabled by default; requires an explicit origin allowlist."""
-
     enabled: bool = False
     allow_origins: list[str] = Field(default_factory=list, max_length=64)
     allow_credentials: bool = False
@@ -132,8 +127,6 @@ class CorsSettings(_Section):
 
 
 class ServerSettings(_Section):
-    """HTTP server settings."""
-
     host: str = Field(default="127.0.0.1", min_length=1, max_length=255)
     port: int = Field(default=8000, ge=1, le=65_535)
     allow_public_bind: bool = False
@@ -148,17 +141,14 @@ class ServerSettings(_Section):
 
     @property
     def is_loopback(self) -> bool:
-        """Whether the server binds only to a loopback interface."""
         return is_loopback_host(self.host)
 
     @property
     def docs_enabled(self) -> bool:
-        """Interactive docs are on in development or when explicitly enabled."""
         return self.enable_docs or self.environment == "development"
 
     @property
     def effective_allowed_hosts(self) -> list[str]:
-        """Host header allowlist; defaults to loopback names when bound to loopback."""
         if self.allowed_hosts:
             return self.allowed_hosts
         if self.is_loopback:
@@ -167,16 +157,12 @@ class ServerSettings(_Section):
 
 
 class AuthSettings(_Section):
-    """API key authentication for the server."""
-
     enabled: bool = False
     key_store: Path | None = None
     verification_cache_ttl: float = Field(default=30.0, ge=0, le=300)
 
 
 class LimitsSettings(_Section):
-    """Request size and content limits."""
-
     max_body_bytes: int = Field(default=4 * 1024 * 1024, ge=1024, le=64 * 1024 * 1024)
     max_messages: int = Field(default=256, ge=1, le=10_000)
     max_message_chars: int = Field(default=200_000, ge=1, le=10_000_000)
@@ -189,7 +175,6 @@ class LimitsSettings(_Section):
     max_prompts: int = Field(default=16, ge=1, le=256)
 
     def to_request_limits(self) -> RequestLimits:
-        """Convert to the limits object used during request validation."""
         return RequestLimits(
             max_messages=self.max_messages,
             max_message_chars=self.max_message_chars,
@@ -205,8 +190,6 @@ class LimitsSettings(_Section):
 
 
 class RateLimitSettings(_Section):
-    """Token-bucket rate limiting per API key and per client IP."""
-
     enabled: bool = True
     per_key_per_minute: int = Field(default=600, ge=1, le=1_000_000)
     per_ip_per_minute: int = Field(default=120, ge=1, le=1_000_000)
@@ -215,8 +198,6 @@ class RateLimitSettings(_Section):
 
 
 class CacheSettings(_Section):
-    """Response cache."""
-
     backend: Literal["memory", "sqlite", "none"] = "memory"
     max_entries: int = Field(default=1024, ge=1, le=1_000_000)
     ttl_seconds: PositiveSeconds = 3600.0
@@ -227,13 +208,10 @@ class CacheSettings(_Section):
 
 
 class NetworkSettings(_Section):
-    """Outbound network policy (SSRF protection)."""
-
     allowed_hosts: list[str] = Field(default_factory=list, max_length=256)
     allowed_networks: list[IPvAnyNetwork] = Field(default_factory=list, max_length=256)
 
     def to_policy(self) -> UrlPolicy:
-        """Build the URL policy enforced on every outbound request."""
         return UrlPolicy(
             allowed_hosts=frozenset(
                 host.strip("[]").rstrip(".").lower() for host in self.allowed_hosts
@@ -243,30 +221,22 @@ class NetworkSettings(_Section):
 
 
 class RetrySettings(_Section):
-    """Retry policy with exponential backoff and full jitter."""
-
     max_attempts: int = Field(default=3, ge=1, le=10)
     base_delay: float = Field(default=0.25, ge=0, le=30)
     max_delay: float = Field(default=8.0, ge=0, le=120)
 
 
 class CircuitBreakerSettings(_Section):
-    """Circuit breaker that skips a failing provider for a cool-down period."""
-
     failure_threshold: int = Field(default=5, ge=1, le=1000)
     cooldown_seconds: PositiveSeconds = 30.0
 
 
 class ModelPrice(_Section):
-    """Price in USD per million tokens."""
-
     input_per_million: float = Field(default=0.0, ge=0)
     output_per_million: float = Field(default=0.0, ge=0)
 
 
 class ProviderSettings(_Section):
-    """A cloud or OpenAI-compatible provider."""
-
     type: ProviderType
     enabled: bool = True
     base_url: str | None = Field(default=None, max_length=2048)
@@ -292,13 +262,10 @@ class ProviderSettings(_Section):
 
     @property
     def effective_base_url(self) -> str:
-        """The configured base URL or the provider type default."""
         return self.base_url or DEFAULT_BASE_URLS[self.type]
 
 
 class LocalSettings(_Section):
-    """Local llama.cpp inference."""
-
     enabled: bool = True
     models_dir: Path | None = None
     max_loaded_models: int = Field(default=1, ge=1, le=16)
@@ -317,8 +284,6 @@ class LocalSettings(_Section):
 
 
 class HubSettings(_Section):
-    """Hugging Face Hub access for model downloads."""
-
     endpoint: str = "https://huggingface.co"
     token: SecretStr | None = None
     registry_file: Path | None = None
@@ -327,31 +292,23 @@ class HubSettings(_Section):
 
 
 class RouteTarget(_Section):
-    """One step in a route: a provider and the upstream model name."""
-
     provider: str = Field(min_length=1, max_length=32)
     model: ModelId | None = None
 
 
 class RouteRule(_Section):
-    """Routing rule for models matching ``match`` (glob)."""
-
     match: str = Field(pattern=_ROUTE_PATTERN.pattern)
     strategy: RoutingStrategy | None = None
     targets: list[RouteTarget] = Field(min_length=1, max_length=16)
 
 
 class RoutingSettings(_Section):
-    """Model routing."""
-
     strategy: RoutingStrategy = "fallback"
     default_model: ModelId | None = None
     routes: list[RouteRule] = Field(default_factory=list, max_length=1024)
 
 
 class RagSettings(_Section):
-    """Retrieval-augmented generation."""
-
     index_dir: Path | None = None
     embedding_model: ModelId = "nomic-embed-text-v1.5"
     chat_model: ModelId | None = None
@@ -372,8 +329,6 @@ class RagSettings(_Section):
 
 
 class LoggingSettings(_Section):
-    """Structured logging."""
-
     level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     format: Literal["json", "console"] = "json"
     log_bodies: bool = False
@@ -381,22 +336,16 @@ class LoggingSettings(_Section):
 
 
 class MetricsSettings(_Section):
-    """Prometheus metrics."""
-
     enabled: bool = True
     require_auth: bool = True
 
 
 class UsageSettings(_Section):
-    """Token usage and cost accounting."""
-
     enabled: bool = True
     db_path: Path | None = None
 
 
 class Settings(BaseSettings):
-    """The complete, validated Modelyard configuration. Build it with :func:`load_settings`."""
-
     model_config = SettingsConfigDict(
         env_prefix="MODELYARD_",
         env_nested_delimiter="__",
@@ -433,7 +382,6 @@ class Settings(BaseSettings):
         dotenv_settings: PydanticBaseSettingsSource,  # noqa: ARG003
         file_secret_settings: PydanticBaseSettingsSource,  # noqa: ARG003
     ) -> tuple[PydanticBaseSettingsSource, ...]:
-        """Only explicit arguments are read here; :func:`load_settings` performs layering."""
         return (init_settings,)
 
     @model_validator(mode="after")
@@ -488,31 +436,25 @@ class Settings(BaseSettings):
 
     @property
     def models_dir(self) -> Path:
-        """Directory holding downloaded GGUF models."""
         return self.local.models_dir or self.data_dir / "models"
 
     @property
     def key_store_path(self) -> Path:
-        """SQLite file with hashed server API keys."""
         return self.auth.key_store or self.data_dir / "keys.db"
 
     @property
     def usage_db_path(self) -> Path:
-        """SQLite file with usage and cost records."""
         return self.usage.db_path or self.data_dir / "usage.db"
 
     @property
     def cache_db_path(self) -> Path:
-        """SQLite file for the persistent response cache."""
         return self.cache.sqlite_path or self.data_dir / "cache.db"
 
     @property
     def rag_index_dir(self) -> Path:
-        """Directory holding knowledge base indexes."""
         return self.rag.index_dir or self.data_dir / "indexes"
 
     def redacted_dump(self) -> dict[str, Any]:
-        """Return the effective configuration with every secret masked."""
         dumped: dict[str, Any] = redact_mapping(self.model_dump(mode="json"))
         return dumped
 
@@ -637,14 +579,6 @@ def _format_validation_error(error: pydantic.ValidationError) -> str:
 def load_settings(
     config_file: Path | None = None, overrides: Mapping[str, Any] | None = None
 ) -> Settings:
-    """Load and validate configuration from all layers.
-
-    Precedence (lowest to highest): defaults, YAML file, ``MODELYARD_*`` environment variables,
-    ``overrides`` (CLI flags or function arguments).
-
-    Raises:
-        ConfigError: With a readable list of every problem found.
-    """
     overrides = dict(overrides or {})
     path = _locate_config(config_file)
     raw_yaml = _read_yaml(path) if path is not None else {}

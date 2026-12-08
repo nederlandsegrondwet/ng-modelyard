@@ -1,5 +1,3 @@
-"""Redaction of secrets from text, structured data and log records."""
-
 from __future__ import annotations
 
 import logging
@@ -47,12 +45,10 @@ _MAX_DEPTH: Final = 32
 
 
 def is_sensitive_key(name: str) -> bool:
-    """Return True when a mapping key name usually holds a credential."""
     return bool(_SENSITIVE_KEY_PATTERN.match(name))
 
 
 def redact_text(text: str) -> str:
-    """Replace anything that looks like a credential in ``text`` with a marker."""
     redacted = _URL_CREDENTIALS_PATTERN.sub(rf"\1{REDACTED}@", text)
     redacted = _BEARER_PATTERN.sub(rf"\1 {REDACTED}", redacted)
     redacted = _KEY_VALUE_PATTERN.sub(rf"\1{REDACTED}", redacted)
@@ -62,7 +58,6 @@ def redact_text(text: str) -> str:
 
 
 def redact_mapping(value: Any, *, _depth: int = 0) -> Any:
-    """Recursively redact sensitive keys and credential-like strings in nested data."""
     if _depth > _MAX_DEPTH:
         return REDACTED
     if isinstance(value, Mapping):
@@ -80,8 +75,6 @@ def redact_mapping(value: Any, *, _depth: int = 0) -> Any:
 
 
 class RedactingFilter(logging.Filter):
-    """Logging filter that scrubs credentials from messages, arguments and tracebacks."""
-
     def filter(self, record: logging.LogRecord) -> bool:
         record.msg = redact_text(record.getMessage())
         record.args = None

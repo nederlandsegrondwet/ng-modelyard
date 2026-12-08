@@ -1,16 +1,9 @@
-"""Model-agnostic tool calling for local models.
-
-Tools are described in a system message, output is constrained by a grammar, and the result is
-parsed into OpenAI ``tool_calls``. Modelyard never executes tools; it only returns the calls.
-"""
-
 from __future__ import annotations
 
 import json
 import secrets
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from collections.abc import Mapping
 from typing import Any, Final, Literal
 
 from modelyard.core.grammar import GrammarBuilder
@@ -40,13 +33,11 @@ __all__ = [
 ]
 
 _KEY: Final = "tool_calls"
-_FREE_TEXT_RULE: Final = '[^{ \\t\\n\\x00] [^\\x00]*'
+_FREE_TEXT_RULE: Final = "[^{ \\t\\n\\x00] [^\\x00]*"
 
 
 @dataclass(frozen=True, slots=True)
 class ToolPlan:
-    """How tools apply to one request."""
-
     tools: tuple[ToolDefinition, ...] = ()
     mode: Literal["none", "auto", "required"] = "none"
     forced: str | None = None
@@ -54,12 +45,10 @@ class ToolPlan:
 
     @property
     def active(self) -> bool:
-        """True when the model may or must call tools."""
         return bool(self.tools) and self.mode != "none"
 
     @property
     def allowed(self) -> tuple[ToolDefinition, ...]:
-        """Tools the model may call under the current choice."""
         if self.forced is None:
             return self.tools
         return tuple(tool for tool in self.tools if tool.function.name == self.forced)
@@ -67,8 +56,6 @@ class ToolPlan:
 
 @dataclass(frozen=True, slots=True)
 class ParsedToolOutput:
-    """Model output split into text content and tool calls."""
-
     content: str | None
     tool_calls: list[ToolCall] = field(default_factory=list)
 
@@ -78,7 +65,6 @@ def plan_tools(
     choice: ToolChoice | None,
     parallel: bool | None,
 ) -> ToolPlan:
-    """Normalize ``tools``/``tool_choice``/``parallel_tool_calls`` into a :class:`ToolPlan`."""
     if not tools:
         return ToolPlan()
     if isinstance(choice, NamedToolChoice):
@@ -128,9 +114,12 @@ def _assistant_text(message: AssistantMessage) -> str:
 
 
 def _convert(message: ChatMessage) -> TemplateMessage:
-    if isinstance(message, UserMessage) and not isinstance(message.content, str):
-        if any(isinstance(part, ImageContentPart) for part in message.content):
-            raise UnsupportedFeatureError("Local models do not accept image inputs.", param="messages")
+    if (
+        isinstance(message, UserMessage)
+        and not isinstance(message.content, str)
+        and any(isinstance(part, ImageContentPart) for part in message.content)
+    ):
+        raise UnsupportedFeatureError("Local models do not accept image inputs.", param="messages")
     if isinstance(message, AssistantMessage):
         return TemplateMessage("assistant", _assistant_text(message))
     if isinstance(message, ToolMessage):
@@ -144,8 +133,9 @@ def _convert(message: ChatMessage) -> TemplateMessage:
 def to_template_messages(
     messages: Sequence[ChatMessage], plan: ToolPlan, extra_system: str | None = None
 ) -> list[TemplateMessage]:
-    """Convert request messages for templating, prepending tool and output instructions."""
-    preamble = [text for text in (_instructions(plan) if plan.active else None, extra_system) if text]
+    preamble = [
+        text for text in (_instructions(plan) if plan.active else None, extra_system) if text
+    ]
     converted = [_convert(message) for message in messages]
     if not preamble:
         return converted
@@ -153,12 +143,6 @@ def to_template_messages(
 
 
 def tool_grammar(plan: ToolPlan, answer_schema: Mapping[str, Any] | None = None) -> str | None:
-    """Return a grammar forcing well-formed tool calls, or in auto mode a normal answer.
-
-    Args:
-        plan: The tool plan.
-        answer_schema: JSON schema for the non-tool answer; free text when None.
-    """
     if not plan.active:
         return None
     builder = GrammarBuilder()
@@ -202,12 +186,13 @@ def _call_from(item: Any, names: set[str]) -> ToolCall | None:
         return None
     return ToolCall(
         id=f"call_{secrets.token_urlsafe(12)}",
-        function=ToolCallFunction(name=item["name"], arguments=json.dumps(arguments, ensure_ascii=False)),
+        function=ToolCallFunction(
+            name=item["name"], arguments=json.dumps(arguments, ensure_ascii=False)
+        ),
     )
 
 
 def parse_tool_output(text: str, plan: ToolPlan) -> ParsedToolOutput:
-    """Extract tool calls from model output; anything else is returned as plain content."""
     stripped = text.strip()
     if not plan.active or not stripped.startswith("{"):
         return ParsedToolOutput(content=text)

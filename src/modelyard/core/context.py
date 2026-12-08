@@ -1,5 +1,3 @@
-"""Context-window management: token budgeting and truncation strategies."""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
@@ -17,8 +15,6 @@ Renderer = Callable[[Sequence[TemplateMessage]], list[int]]
 
 @dataclass(frozen=True, slots=True)
 class FittedPrompt:
-    """A prompt that fits the context window together with its completion budget."""
-
     tokens: list[int]
     max_tokens: int
     dropped_messages: int
@@ -27,11 +23,6 @@ class FittedPrompt:
 def resolve_max_tokens(
     prompt_tokens: int, requested: int | None, context_size: int, ceiling: int
 ) -> int:
-    """Return the completion budget, or raise if the prompt leaves no room for it.
-
-    Raises:
-        ContextLengthExceededError: If ``prompt_tokens + requested`` exceeds the window.
-    """
     available = context_size - prompt_tokens
     needed = requested if requested is not None else 1
     if available < needed:
@@ -59,13 +50,6 @@ def fit_prompt(
     ceiling: int,
     strategy: TruncationStrategy,
 ) -> FittedPrompt:
-    """Render ``messages`` and make them fit, dropping the oldest turns if allowed.
-
-    System messages and the final message are never dropped.
-
-    Raises:
-        ContextLengthExceededError: If the prompt cannot be made to fit.
-    """
     current = list(messages)
     dropped = 0
     needed = requested_max_tokens if requested_max_tokens is not None else 1

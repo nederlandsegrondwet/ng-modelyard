@@ -1,9 +1,3 @@
-"""Inference engine interface and the llama.cpp implementation.
-
-Engines are synchronous and not thread-safe; callers run them in an executor and never share
-one instance between concurrent requests (see :mod:`modelyard.core.pool`).
-"""
-
 from __future__ import annotations
 
 import threading
@@ -39,16 +33,12 @@ StopReason = Literal["stop", "length"]
 
 @dataclass(frozen=True, slots=True)
 class PromptSegment:
-    """A piece of prompt text. Only ``trusted`` segments may produce special/control tokens."""
-
     text: str
     trusted: bool
 
 
 @dataclass(frozen=True, slots=True)
 class SamplingParams:
-    """Sampling configuration for one generation."""
-
     max_tokens: int
     temperature: float = 0.8
     top_p: float = 0.95
@@ -62,8 +52,6 @@ class SamplingParams:
 
 @dataclass(frozen=True, slots=True)
 class Generation:
-    """A finished generation."""
-
     text: str
     finish_reason: StopReason
     prompt_tokens: int
@@ -72,8 +60,6 @@ class Generation:
 
 @dataclass(frozen=True, slots=True)
 class GenerationDelta:
-    """A streamed piece of a generation; the last one carries the finish reason and counts."""
-
     text: str
     finish_reason: StopReason | None = None
     completion_tokens: int = 0
@@ -81,16 +67,12 @@ class GenerationDelta:
 
 @dataclass(frozen=True, slots=True)
 class EmbeddingResult:
-    """Embedding vectors with the number of tokens consumed."""
-
     vectors: list[list[float]]
     prompt_tokens: int
 
 
 @dataclass(frozen=True, slots=True)
 class EngineSpec:
-    """Everything needed to load one model instance."""
-
     model_id: str
     path: Path
     context_size: int
@@ -102,49 +84,38 @@ class EngineSpec:
 
 
 class InferenceEngine(ABC):
-    """A loaded model that can tokenize, generate and embed."""
+    @property
+    @abstractmethod
+    def spec(self) -> EngineSpec: ...
 
     @property
     @abstractmethod
-    def spec(self) -> EngineSpec:
-        """The spec this engine was loaded from."""
+    def metadata(self) -> ModelMetadata: ...
 
     @property
     @abstractmethod
-    def metadata(self) -> ModelMetadata:
-        """Model metadata (chat template, architecture, context length)."""
-
-    @property
-    @abstractmethod
-    def special_tokens(self) -> tuple[str, ...]:
-        """Text of the BOS/EOS/EOT tokens, used as additional stop sequences."""
+    def special_tokens(self) -> tuple[str, ...]: ...
 
     @abstractmethod
-    def tokenize(self, segments: Sequence[PromptSegment], *, add_bos: bool = True) -> list[int]:
-        """Tokenize segments; untrusted text never yields special tokens."""
+    def tokenize(self, segments: Sequence[PromptSegment], *, add_bos: bool = True) -> list[int]: ...
 
     @abstractmethod
     def generate(
         self, tokens: list[int], params: SamplingParams, cancel: threading.Event
-    ) -> Generation:
-        """Generate a completion for ``tokens``; stops early when ``cancel`` is set."""
+    ) -> Generation: ...
 
     @abstractmethod
     def stream(
         self, tokens: list[int], params: SamplingParams, cancel: threading.Event
-    ) -> Iterator[GenerationDelta]:
-        """Stream a completion for ``tokens``; stops early when ``cancel`` is set."""
+    ) -> Iterator[GenerationDelta]: ...
 
     @abstractmethod
-    def embed(self, texts: Sequence[str]) -> EmbeddingResult:
-        """Return L2-normalized embeddings for ``texts``."""
+    def embed(self, texts: Sequence[str]) -> EmbeddingResult: ...
 
     @abstractmethod
-    def close(self) -> None:
-        """Release native resources."""
+    def close(self) -> None: ...
 
     def count_tokens(self, text: str) -> int:
-        """Count tokens of untrusted ``text`` without BOS."""
         return len(self.tokenize([PromptSegment(text, trusted=False)], add_bos=False))
 
 
@@ -164,8 +135,6 @@ def _finish_reason(value: object) -> StopReason:
 
 
 class LlamaCppEngine(InferenceEngine):
-    """llama.cpp engine backed by ``llama_cpp.Llama``."""
-
     def __init__(self, spec: EngineSpec):
         self._llama_cpp = _import_llama_cpp()
         self._spec = spec
@@ -196,21 +165,17 @@ class LlamaCppEngine(InferenceEngine):
 
     @property
     def spec(self) -> EngineSpec:
-        """The spec this engine was loaded from."""
         return self._spec
 
     @property
     def metadata(self) -> ModelMetadata:
-        """Model metadata read by llama.cpp."""
         return self._metadata
 
     @property
     def special_tokens(self) -> tuple[str, ...]:
-        """Text of the BOS/EOS tokens."""
         return self._special
 
     def tokenize(self, segments: Sequence[PromptSegment], *, add_bos: bool = True) -> list[int]:
-        """Tokenize segments; only trusted segments may contain special tokens."""
         tokens: list[int] = []
         for index, segment in enumerate(segments):
             tokens += self._llama.tokenize(
@@ -222,9 +187,7 @@ class LlamaCppEngine(InferenceEngine):
             tokens = self._llama.tokenize(b"", add_bos=True, special=False)
         return tokens
 
-    def _completion_kwargs(
-        self, params: SamplingParams, cancel: threading.Event
-    ) -> dict[str, Any]:
+    def _completion_kwargs(self, params: SamplingParams, cancel: threading.Event) -> dict[str, Any]:
         kwargs: dict[str, Any] = {
             "max_tokens": params.max_tokens,
             "temperature": params.temperature,
@@ -258,7 +221,6 @@ class LlamaCppEngine(InferenceEngine):
     def generate(
         self, tokens: list[int], params: SamplingParams, cancel: threading.Event
     ) -> Generation:
-        """Generate a completion for ``tokens``."""
         self._check_context(tokens, params)
         result = self._llama.create_completion(
             prompt=tokens, stream=False, **self._completion_kwargs(params, cancel)
@@ -275,7 +237,6 @@ class LlamaCppEngine(InferenceEngine):
     def stream(
         self, tokens: list[int], params: SamplingParams, cancel: threading.Event
     ) -> Iterator[GenerationDelta]:
-        """Stream a completion for ``tokens``."""
         self._check_context(tokens, params)
         chunks = self._llama.create_completion(
             prompt=tokens, stream=True, **self._completion_kwargs(params, cancel)
@@ -295,14 +256,16 @@ class LlamaCppEngine(InferenceEngine):
         yield GenerationDelta(text="", finish_reason=finish, completion_tokens=count)
 
     def embed(self, texts: Sequence[str]) -> EmbeddingResult:
-        """Return L2-normalized embeddings for ``texts``."""
         if not self._spec.embedding:
             raise ValidationError(f"Model '{self._spec.model_id}' was not loaded for embeddings.")
-        vectors, count = self._llama.embed(list(texts), normalize=True, truncate=True, return_count=True)
+        vectors, count = self._llama.embed(
+            list(texts), normalize=True, truncate=True, return_count=True
+        )
         if vectors and isinstance(vectors[0], float):
             vectors = [vectors]
-        return EmbeddingResult(vectors=[list(map(float, row)) for row in vectors], prompt_tokens=count)
+        return EmbeddingResult(
+            vectors=[list(map(float, row)) for row in vectors], prompt_tokens=count
+        )
 
     def close(self) -> None:
-        """Release the llama.cpp context and model."""
         self._llama.close()

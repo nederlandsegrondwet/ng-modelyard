@@ -1,5 +1,3 @@
-"""Per-model admission control: bounded concurrency plus a bounded waiting queue."""
-
 from __future__ import annotations
 
 import asyncio
@@ -14,8 +12,6 @@ __all__ = ["QueueStats", "RequestQueue"]
 
 @dataclass(frozen=True, slots=True)
 class QueueStats:
-    """Point-in-time queue occupancy."""
-
     active: int
     waiting: int
     concurrency: int
@@ -23,11 +19,6 @@ class QueueStats:
 
 
 class RequestQueue:
-    """Admit at most ``concurrency`` requests at once and at most ``max_waiting`` waiters.
-
-    Requests beyond that, or waiters that exceed ``timeout``, get :class:`QueueFullError`.
-    """
-
     def __init__(self, name: str, *, concurrency: int, max_waiting: int, timeout: float):
         if concurrency < 1 or max_waiting < 0 or timeout <= 0:
             raise ValueError("invalid queue limits")
@@ -41,12 +32,10 @@ class RequestQueue:
 
     @property
     def stats(self) -> QueueStats:
-        """Current occupancy."""
         return QueueStats(self._active, self._waiting, self._concurrency, self._max_waiting)
 
     @property
     def idle(self) -> bool:
-        """True when nothing is running or waiting."""
         return self._active == 0 and self._waiting == 0
 
     async def _admit(self) -> None:
@@ -62,11 +51,6 @@ class RequestQueue:
 
     @asynccontextmanager
     async def slot(self) -> AsyncIterator[None]:
-        """Hold one execution slot for the duration of the block.
-
-        Raises:
-            QueueFullError: If the queue is full or the wait times out.
-        """
         await self._admit()
         self._active += 1
         try:

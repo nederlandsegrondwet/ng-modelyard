@@ -1,5 +1,3 @@
-"""OpenAI-compatible embedding schemas."""
-
 from __future__ import annotations
 
 from typing import Literal, Self
@@ -17,8 +15,6 @@ __all__ = [
 
 
 class EmbeddingRequest(StrictModel):
-    """Request body for ``POST /v1/embeddings``."""
-
     model: ModelId
     input: str | list[str]
     encoding_format: Literal["float", "base64"] = "float"
@@ -36,7 +32,6 @@ class EmbeddingRequest(StrictModel):
 
     @property
     def inputs(self) -> list[str]:
-        """The input as a list."""
         return [self.input] if isinstance(self.input, str) else list(self.input)
 
     @model_validator(mode="after")
@@ -58,23 +53,17 @@ class EmbeddingRequest(StrictModel):
 
 
 class Embedding(ResponseModel):
-    """One embedding vector (or base64 string of little-endian float32)."""
-
     object: Literal["embedding"] = "embedding"
     index: int
     embedding: list[float] | str
 
 
 class EmbeddingUsage(ResponseModel):
-    """Token usage for an embedding request."""
-
     prompt_tokens: int = 0
     total_tokens: int = 0
 
 
 class CreateEmbeddingResponse(ResponseModel):
-    """Response body for ``POST /v1/embeddings``."""
-
     object: Literal["list"] = "list"
     data: list[Embedding]
     model: str

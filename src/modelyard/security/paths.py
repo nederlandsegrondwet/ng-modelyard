@@ -1,5 +1,3 @@
-"""Filesystem safety: model-id validation, confined path joins and restrictive permissions."""
-
 from __future__ import annotations
 
 import os
@@ -32,11 +30,6 @@ _IS_POSIX: Final = sys.platform != "win32"
 
 
 def validate_model_id(model_id: str) -> str:
-    """Validate a model identifier such as ``llama-3-8b`` or ``org/repo:Q4_K_M``.
-
-    Raises:
-        PathSecurityError: If the identifier is empty, too long or could escape a directory.
-    """
     if not model_id or len(model_id) > MAX_MODEL_ID_LENGTH:
         raise PathSecurityError(
             f"Model id must be 1-{MAX_MODEL_ID_LENGTH} characters.", param="model"
@@ -63,36 +56,24 @@ def _validate_relative_part(part: str) -> None:
 
 
 def is_within(base: Path, candidate: Path) -> bool:
-    """Return True when ``candidate`` resolves to ``base`` or a path below it."""
     resolved_base = base.resolve()
     resolved = candidate.resolve()
     return resolved == resolved_base or resolved.is_relative_to(resolved_base)
 
 
 def ensure_within(base: Path, candidate: Path) -> Path:
-    """Resolve ``candidate`` (following symlinks) and require it to stay inside ``base``.
-
-    Raises:
-        PathSecurityError: If the resolved path escapes ``base``.
-    """
     if not is_within(base, candidate):
         raise PathSecurityError("Path resolves outside of its allowed directory.")
     return candidate.resolve()
 
 
 def safe_join(base: Path, *parts: str) -> Path:
-    """Join untrusted relative ``parts`` onto ``base`` and confine the result to ``base``.
-
-    Raises:
-        PathSecurityError: On absolute paths, traversal, NUL bytes or symlink escapes.
-    """
     for part in parts:
         _validate_relative_part(part)
     return ensure_within(base, base.joinpath(*parts))
 
 
 def secure_mkdir(path: Path, mode: int = 0o700) -> Path:
-    """Create ``path`` (and parents) and restrict the leaf directory to ``mode``."""
     path.mkdir(mode=mode, parents=True, exist_ok=True)
     if _IS_POSIX:
         path.chmod(mode)
@@ -100,7 +81,6 @@ def secure_mkdir(path: Path, mode: int = 0o700) -> Path:
 
 
 def open_private_file(path: Path, *, append: bool = False) -> int:
-    """Open ``path`` for writing with owner-only permissions and return the descriptor."""
     flags = os.O_WRONLY | os.O_CREAT | (os.O_APPEND if append else os.O_TRUNC)
     flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
     descriptor = os.open(path, flags, 0o600)
@@ -110,11 +90,6 @@ def open_private_file(path: Path, *, append: bool = False) -> int:
 
 
 def check_private_file(path: Path) -> None:
-    """Require ``path`` to be a regular file owned by the current user with no group/other access.
-
-    Raises:
-        PathSecurityError: If the file is a symlink, not owned by the user or too permissive.
-    """
     info = path.lstat()
     if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
         raise PathSecurityError(f"{path.name} must be a regular file, not a link.")
@@ -130,11 +105,6 @@ def check_private_file(path: Path) -> None:
 
 
 def validate_gguf_file(base: Path, candidate: Path) -> Path:
-    """Confine ``candidate`` to ``base`` and require a regular ``.gguf`` file with GGUF magic.
-
-    Raises:
-        PathSecurityError: If the file escapes ``base``, is not GGUF or does not exist.
-    """
     resolved = ensure_within(base, candidate)
     if resolved.suffix.lower() != ".gguf":
         raise PathSecurityError("Only .gguf model files can be loaded.")

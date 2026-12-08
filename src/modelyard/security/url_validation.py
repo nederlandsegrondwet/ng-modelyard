@@ -1,5 +1,3 @@
-"""SSRF protection: static base-URL validation and connect-time address checks."""
-
 from __future__ import annotations
 
 import asyncio
@@ -43,22 +41,13 @@ _POLICY_SUBJECT: Final = "outbound"
 
 @dataclass(frozen=True, slots=True)
 class UrlPolicy:
-    """Outbound request policy.
-
-    Args:
-        allowed_hosts: Hostnames that may resolve to non-public addresses.
-        allowed_networks: Networks that are reachable even though they are not public.
-    """
-
     allowed_hosts: frozenset[str] = field(default_factory=frozenset)
     allowed_networks: tuple[IPNetwork, ...] = ()
 
     def host_allowlisted(self, host: str) -> bool:
-        """Return True when ``host`` was explicitly allowlisted."""
         return _normalize_host(host) in self.allowed_hosts
 
     def network_allowlisted(self, address: IPAddress) -> bool:
-        """Return True when ``address`` is inside an allowlisted network."""
         return any(
             address.version == network.version and address in network
             for network in self.allowed_networks
@@ -91,7 +80,6 @@ def _embedded_ipv4(address: IPAddress) -> ipaddress.IPv4Address | None:
 
 
 def is_loopback_host(host: str) -> bool:
-    """Return True for ``localhost`` names and loopback IP literals."""
     normalized = _normalize_host(host)
     if normalized in _LOOPBACK_NAMES:
         return True
@@ -100,11 +88,6 @@ def is_loopback_host(host: str) -> bool:
 
 
 def check_address(host: str, address: IPAddress, policy: UrlPolicy) -> None:
-    """Allow ``address`` for ``host`` only if it is public, allowlisted or explicit loopback.
-
-    Raises:
-        UnsafeURLError: If the address is private, link-local, reserved or a metadata endpoint.
-    """
     embedded = _embedded_ipv4(address)
     effective: IPAddress = embedded if embedded is not None else address
     if policy.network_allowlisted(effective) or policy.host_allowlisted(host):
@@ -130,14 +113,6 @@ def _split(url: str) -> SplitResult:
 
 
 def validate_base_url(url: str, policy: UrlPolicy) -> str:
-    """Validate a provider base URL at configuration time and return it without trailing slash.
-
-    Rules: https only (http only for loopback hosts), no embedded credentials, no query or
-    fragment, no cloud-metadata hostnames, and IP literals must pass :func:`check_address`.
-
-    Raises:
-        UnsafeURLError: If any rule is violated.
-    """
     if any(character.isspace() or ord(character) < 0x20 for character in url):
         raise UnsafeURLError(
             "URL contains whitespace or control characters.", provider=_POLICY_SUBJECT
@@ -181,11 +156,6 @@ def _addresses(infos: Iterable[tuple[object, ...]]) -> list[IPAddress]:
 
 
 async def resolve_and_check(host: str, port: int, policy: UrlPolicy) -> list[IPAddress]:
-    """Resolve ``host`` and return its addresses after every one passes :func:`check_address`.
-
-    Raises:
-        UnsafeURLError: If resolution fails or any resolved address is blocked.
-    """
     normalized = _normalize_host(host)
     if normalized in _METADATA_NAMES and not policy.host_allowlisted(normalized):
         raise UnsafeURLError(

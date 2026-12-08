@@ -1,8 +1,7 @@
-"""LRU pool of loaded local models with single-flight loading and per-model request queues."""
-
 from __future__ import annotations
 
 import asyncio
+import functools
 from collections import OrderedDict
 from collections.abc import AsyncIterator, Callable
 from concurrent.futures import Executor
@@ -29,20 +28,12 @@ class _Entry:
 
 @dataclass(frozen=True, slots=True)
 class LoadedModelInfo:
-    """A model currently held in memory."""
-
     key: str
     replicas: int
     queue: QueueStats
 
 
 class ModelPool:
-    """Keep at most ``max_loaded`` models in memory, evicting the least recently used idle one.
-
-    Each model gets ``replicas`` engine instances so that up to that many requests run in
-    parallel; further requests wait in a bounded :class:`RequestQueue`.
-    """
-
     def __init__(
         self,
         factory: EngineFactory,
@@ -67,7 +58,6 @@ class ModelPool:
         self._closed = False
 
     def loaded(self) -> list[LoadedModelInfo]:
-        """Describe loaded models, least recently used first."""
         return [
             LoadedModelInfo(entry.key, len(entry.replicas), entry.queue.stats)
             for entry in self._entries.values()
@@ -75,12 +65,6 @@ class ModelPool:
 
     @asynccontextmanager
     async def acquire(self, key: str, spec_factory: SpecFactory) -> AsyncIterator[InferenceEngine]:
-        """Yield an exclusive engine for ``key``, loading it with ``spec_factory`` if needed.
-
-        Raises:
-            QueueFullError: If the model queue is full or every loaded model is busy.
-            ModelLoadError: If loading fails or times out.
-        """
         entry = await self._checkout(key, spec_factory)
         try:
             async with entry.queue.slot():
@@ -106,16 +90,14 @@ class ModelPool:
                 if task is None:
                     victims = self._evict_for(key)
                     task = asyncio.create_task(self._load(key, spec_factory, victims))
-                    task.add_done_callback(lambda done, name=key: self._finish_load(name, done))
+                    task.add_done_callback(functools.partial(self._finish_load, key))
                     self._loading[key] = task
             await asyncio.shield(task)
 
     def _evict_for(self, key: str) -> list[_Entry]:
         victims: list[_Entry] = []
         while len(self._entries) + len(self._loading) >= self._max_loaded:
-            idle = next(
-                (entry for entry in self._entries.values() if entry.users == 0), None
-            )
+            idle = next((entry for entry in self._entries.values() if entry.users == 0), None)
             if idle is None:
                 raise QueueFullError(key)
             del self._entries[idle.key]
@@ -182,11 +164,6 @@ class ModelPool:
         await loop.run_in_executor(self._executor, _close_all, entry.replicas)
 
     async def unload(self, key: str) -> bool:
-        """Unload an idle model. Returns False if it is not loaded.
-
-        Raises:
-            ValidationError: If the model is currently serving requests.
-        """
         async with self._lock:
             entry = self._entries.get(key)
             if entry is None:
@@ -198,7 +175,6 @@ class ModelPool:
         return True
 
     async def close(self) -> None:
-        """Stop accepting work, wait for pending loads and unload every model."""
         async with self._lock:
             self._closed = True
             pending = list(self._loading.values())
