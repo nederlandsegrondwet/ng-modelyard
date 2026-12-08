@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-labelledby="title desc">
+  <title id="title">Modelyard</title>
+  <desc id="desc">A request travels along a rail track into a switch that routes it to local or cloud models.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1020"/>
+      <stop offset="1" stop-color="#151c38"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#818cf8"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+    <linearGradient id="track" gradientUnits="userSpaceOnUse" x1="860" y1="0" x2="1210" y2="0">
+      <stop offset="0" stop-color="#818cf8"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#1e2747" stroke-width="1"/>
+    </pattern>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="420" rx="24" fill="url(#bg)"/>
+  <rect width="1280" height="420" rx="24" fill="url(#grid)" opacity="0.55"/>
+
+  <g font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="72" y="168" font-size="88" font-weight="800" fill="#f8fafc" letter-spacing="-2">Modelyard</text>
+    <rect x="76" y="190" width="120" height="6" rx="3" fill="url(#accent)"/>
+    <text x="72" y="244" font-size="25" fill="#c7d2fe">Route every request to the right model —</text>
+    <text x="72" y="278" font-size="25" fill="#c7d2fe">local or cloud.</text>
+
+    <g font-size="15" font-weight="600">
+      <rect x="72" y="314" width="206" height="34" rx="17" fill="#1e293b" stroke="#334155"/>
+      <text x="175" y="336" text-anchor="middle" fill="#e2e8f0">OpenAI-compatible API</text>
+      <rect x="290" y="314" width="150" height="34" rx="17" fill="#1e293b" stroke="#334155"/>
+      <text x="365" y="336" text-anchor="middle" fill="#e2e8f0">llama.cpp · GGUF</text>
+      <rect x="452" y="314" width="112" height="34" rx="17" fill="#1e293b" stroke="#334155"/>
+      <text x="508" y="336" text-anchor="middle" fill="#e2e8f0">Offline RAG</text>
+      <rect x="72" y="358" width="168" height="34" rx="17" fill="#1e293b" stroke="#334155"/>
+      <text x="156" y="380" text-anchor="middle" fill="#e2e8f0">Secure by default</text>
+      <rect x="252" y="358" width="186" height="34" rx="17" fill="#1e293b" stroke="#334155"/>
+      <text x="345" y="380" text-anchor="middle" fill="#e2e8f0">Fallback &amp; caching</text>
+    </g>
+
+    <g fill="none" stroke-linecap="round">
+      <path d="M640 210H860" stroke="#334155" stroke-width="16"/>
+      <path d="M640 210H860" stroke="#64748b" stroke-width="16" stroke-dasharray="3 11"/>
+      <path d="M640 204H860M640 216H860" stroke="#94a3b8" stroke-width="2"/>
+
+      <g stroke="#334155" stroke-width="12">
+        <path d="M860 210C950 210 960 80 1060 80H1210"/>
+        <path d="M860 210C950 210 960 145 1060 145H1210"/>
+        <path d="M860 210H1210"/>
+        <path d="M860 210C950 210 960 275 1060 275H1210"/>
+        <path d="M860 210C950 210 960 340 1060 340H1210"/>
+      </g>
+      <g stroke="#475569" stroke-width="2.5">
+        <path d="M860 210C950 210 960 145 1060 145H1210"/>
+        <path d="M860 210C950 210 960 275 1060 275H1210"/>
+        <path d="M860 210C950 210 960 340 1060 340H1210"/>
+        <path d="M860 210C950 210 960 80 1060 80H1210"/>
+      </g>
+      <path d="M860 210H1210" stroke="#22d3ee" stroke-width="14" opacity="0.18"/>
+      <path d="M860 210H1210" stroke="url(#track)" stroke-width="4"/>
+    </g>
+
+    <g>
+      <rect x="682" y="194" width="92" height="32" rx="9" fill="url(#accent)" filter="url(#glow)"/>
+      <text x="728" y="215" text-anchor="middle" font-size="14" font-weight="700" fill="#0b1020">request</text>
+      <circle cx="860" cy="210" r="22" fill="#0b1020" stroke="url(#accent)" stroke-width="4"/>
+      <path d="M851 210h18M863 203l7 7-7 7" fill="none" stroke="#e0e7ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="860" y="256" text-anchor="middle" font-size="13" font-weight="600" fill="#94a3b8">router</text>
+    </g>
+
+    <g font-size="15" font-weight="600">
+      <text x="1076" y="68" fill="#94a3b8">OpenAI</text>
+      <text x="1076" y="133" fill="#94a3b8">Anthropic</text>
+      <text x="1076" y="198" fill="#e0f2fe">local · llama.cpp</text>
+      <text x="1076" y="263" fill="#94a3b8">Groq</text>
+      <text x="1076" y="328" fill="#94a3b8">OpenRouter</text>
+    </g>
+  </g>
+</svg>

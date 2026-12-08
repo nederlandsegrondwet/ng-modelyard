@@ -80,11 +80,11 @@ dev = [
 modelyard = "modelyard.cli.main:run"
 
 [project.urls]
-Homepage = "https://github.com/modelyard/modelyard"
-Documentation = "https://github.com/modelyard/modelyard/tree/main/docs"
-Issues = "https://github.com/modelyard/modelyard/issues"
-Changelog = "https://github.com/modelyard/modelyard/blob/main/CHANGELOG.md"
-Security = "https://github.com/modelyard/modelyard/security/policy"
+Homepage = "https://github.com/nederlandsegrondwet/ng-modelyard"
+Documentation = "https://github.com/nederlandsegrondwet/ng-modelyard/tree/main/docs"
+Issues = "https://github.com/nederlandsegrondwet/ng-modelyard/issues"
+Changelog = "https://github.com/nederlandsegrondwet/ng-modelyard/blob/main/CHANGELOG.md"
+Security = "https://github.com/nederlandsegrondwet/ng-modelyard/security/policy"
 
 [tool.hatch.version]
 path = "src/modelyard/version.py"
