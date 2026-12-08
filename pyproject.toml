@@ -115,6 +115,8 @@ ignore = [
 "tests/**" = ["S101", "S105", "S106", "S108", "PLR2004", "ARG", "PLC0415"]
 "examples/**" = ["T20", "S106"]
 "src/modelyard/cli/**" = ["PLC0415"]
+"src/modelyard/providers/base.py" = ["ARG002"]
+"src/modelyard/providers/http.py" = ["ARG002", "ASYNC109"]
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"

@@ -74,6 +74,7 @@ class ModelManager:
         self._detect = hardware
         self._hardware: HardwareInfo | None = None
         self._lock = threading.Lock()
+        self._pull_locks: dict[Path, threading.Lock] = {}
 
     @property
     def registry(self) -> ModelRegistry:
@@ -173,10 +174,12 @@ class ModelManager:
         reference = parse_reference(model_id, self._registry)
         repo_id, filename = self._remote_target(reference)
         destination = safe_join(self._root, _repo_dir(repo_id), filename)
-        if destination.is_file():
-            return validate_gguf_file(self._root, destination)
-        remote = self._downloader.resolve(repo_id, filename)
-        self._downloader.download(remote, destination, progress)
+        with self._lock:
+            pull_lock = self._pull_locks.setdefault(destination, threading.Lock())
+        with pull_lock:
+            if not destination.is_file():
+                remote = self._downloader.resolve(repo_id, filename)
+                self._downloader.download(remote, destination, progress)
         return validate_gguf_file(self._root, destination)
 
     def delete(self, model_id: str) -> list[Path]:
@@ -202,9 +205,6 @@ class ModelManager:
             raise ModelNotFoundError(model_id)
         return self.pull(model_id)
 
-    def metadata(self, model_id: str) -> ModelMetadata:
-        return read_gguf_metadata(self.resolve_path(model_id, allow_pull=False))
-
     def plan(self, path: Path, metadata: ModelMetadata) -> LoadPlan:
         settings = self._settings
         return plan_load(
@@ -217,8 +217,8 @@ class ModelManager:
             threads=settings.threads,
         )
 
-    def engine_spec(self, model_id: str, *, embedding: bool, allow_pull: bool) -> EngineSpec:
-        path = self.resolve_path(model_id, allow_pull=allow_pull)
+    def engine_spec(self, model_id: str, path: Path, *, embedding: bool) -> EngineSpec:
+        path = validate_gguf_file(self._root, path)
         metadata = read_gguf_metadata(path)
         plan = self.plan(path, metadata)
         context = plan.context_size
